@@ -167,7 +167,7 @@ const Home = () => {
 
   const scannedCode = barcode.trim().toLowerCase();
   // SECRET CODE
-  if (scannedCode === "윤서준") {
+  if (scannedCode === "123456") {
     setSecretCode(true);
     setBarcode("");
     alert("Excel upload unlocked!");

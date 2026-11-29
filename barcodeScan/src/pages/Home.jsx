@@ -3,6 +3,84 @@ import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { QRCodeSVG } from "qrcode.react";
 
+const DB_NAME = "BarcodeScannerDB";
+const STORE_NAME = "excelDatabase";
+const DB_VERSION = 1;
+
+// Open IndexedDB
+const openDatabase = () => {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+};
+
+// Save Excel records
+const saveExcelToDB = async (products, fileName) => {
+  const db = await openDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+
+    store.put(
+      {
+        products,
+        fileName,
+        uploadedAt: new Date().toISOString(),
+      },
+      "products",
+    );
+
+    transaction.oncomplete = () => {
+      db.close();
+      resolve(true);
+    };
+
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error);
+    };
+
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error);
+    };
+  });
+};
+
+// Load saved Excel records
+const loadExcelFromDB = async () => {
+  const db = await openDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readonly");
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get("products");
+
+    request.onsuccess = () => {
+      resolve(request.result || null);
+    };
+
+    request.onerror = () => {
+      reject(request.error);
+    };
+
+    transaction.oncomplete = () => db.close();
+    transaction.onerror = () => db.close();
+  });
+};
+
 const Home = () => {
   const [products, setProducts] = useState([]);
   const [barcode, setBarcode] = useState(" ");
@@ -10,13 +88,48 @@ const Home = () => {
   const [quantity, setQuantity] = useState("");
   const [totalRoll, setTotalRoll] = useState([]);
   const [barcodeData, setBarcodeData] = useState([]);
+  const [fileName, setFileName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [secretCode, setSecretCode] = useState(false);
 
-  // Load Excel file
+  const [isRestoring, setIsRestoring] = useState(true);
+
   useEffect(() => {
-    const loadExcel = async () => {
-      const response = await fetch("/Book1.xlsx");
+    const restoreDatabase = async () => {
+      try {
+        const savedData = await loadExcelFromDB();
 
-      const data = await response.arrayBuffer();
+        if (savedData && savedData.products) {
+          setProducts(savedData.products);
+          setFileName(savedData.fileName || "");
+
+          console.log(
+            "Excel database restored:",
+            savedData.products.length,
+            "records",
+          );
+        } else {
+          console.log("No saved Excel database found.");
+        }
+      } catch (error) {
+        console.error("Failed to restore Excel database:", error);
+      } finally {
+        setIsRestoring(false);
+      }
+    };
+
+    restoreDatabase();
+  }, []);
+
+  const handleExcelUpload = async (e) => {
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    try {
+      setLoading(true);
+
+      const data = await file.arrayBuffer();
 
       const workbook = XLSX.read(data, {
         type: "array",
@@ -27,13 +140,39 @@ const Home = () => {
 
       const json = XLSX.utils.sheet_to_json(worksheet, {
         defval: "",
+        raw: true,
       });
 
-      setProducts(json);
-    };
+      if (json.length === 0) {
+        throw new Error("Excel file is empty.");
+      }
 
-    loadExcel();
-  }, []);
+      // Save Excel records permanently in IndexedDB
+      await saveExcelToDB(json, file.name);
+
+      // Update React state
+      setProducts(json);
+      setFileName(file.name);
+
+      alert(`Successfully saved ${json.length} records!`);
+    } catch (error) {
+      console.error(error);
+      alert(error.message || "Failed to upload Excel file.");
+    } finally {
+      setLoading(false);
+      setSecretCode(false);
+      e.target.value = "";
+    }
+  };
+
+  const scannedCode = barcode.trim().toLowerCase();
+  // SECRET CODE
+  if (scannedCode === "윤서준") {
+    setSecretCode(true);
+    setBarcode("");
+    alert("Excel upload unlocked!");
+    return;
+  }
 
   const isValidBarcode = (code) => {
     const barcodePattern =
@@ -43,6 +182,20 @@ const Home = () => {
       typeof code === "string" && code.length <= 26 && barcodePattern.test(code)
     );
   };
+
+  const productMap = useMemo(() => {
+    const map = new Map();
+
+    products.forEach((item) => {
+      const code = String(item["Primary Code"]).trim();
+
+      if (code) {
+        map.set(code, item);
+      }
+    });
+
+    return map;
+  }, [products]);
 
   const handleScan = (e) => {
     e.preventDefault();
@@ -86,9 +239,8 @@ const Home = () => {
     }
 
     // 3. Find product in Excel (Grade and Size)
-    const found = products.find(
-      (item) => String(item["Primary Code"]).trim() === scannedItemCode,
-    );
+
+    const found = productMap.get(scannedItemCode);
 
     if (!found) {
       alert("Product not found!");
@@ -139,6 +291,34 @@ const Home = () => {
 
   return (
     <div className="min-h-screen relative flex items-center justify-center p-5 bg-linear-to-br from-blue-100 via-blue-200 to-slate-100">
+      {isRestoring ? (
+        <p>Restoring Excel database...</p>
+      ) : products.length > 0 ? (
+        <p className="text-green-600"></p>
+      ) : (
+        <p className="text-red-500">
+          No Excel database found. Please upload your Excel file.
+        </p>
+      )}
+
+      {secretCode && (
+        <div className="flex items-center gap-3">
+          <label className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-medium">
+            Upload Excel Database
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleExcelUpload}
+              className="hidden"
+            />
+          </label>
+
+          <div className="text-sm text-gray-600">
+            {fileName ? `Loaded: ${fileName}` : "No Excel database loaded"}
+          </div>
+        </div>
+      )}
+
       {result && (
         <button
           type="button"

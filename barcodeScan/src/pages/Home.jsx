@@ -296,15 +296,13 @@ const Home = () => {
       ) : products.length > 0 ? (
         <p className="text-green-600"></p>
       ) : (
-        <p className="text-red-500">
-          No Excel database found. Please upload your Excel file.
-        </p>
+        <p className="text-red-500">No Excel database found.</p>
       )}
 
       {secretCode && (
         <div className="flex items-center gap-3">
           <label className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-medium">
-            Upload Excel Database
+            Upload xls..
             <input
               type="file"
               accept=".xlsx,.xls"

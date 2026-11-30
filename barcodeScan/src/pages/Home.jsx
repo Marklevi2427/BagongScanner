@@ -433,7 +433,7 @@ const Home = () => {
                     Size
                   </div>
                   <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-3xl uppercase">
-                    {result.Size} x {result.Meter}
+                    {result.Size} {result.Meter}
                   </div>
 
                   {/* Roll */}

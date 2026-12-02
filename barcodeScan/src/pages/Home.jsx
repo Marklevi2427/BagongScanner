@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
+import { formatDate } from "../components/dateFormat";
 
 const DB_NAME = "BarcodeScannerDB";
 const STORE_NAME = "excelDatabase";
@@ -426,7 +427,7 @@ const Home = () => {
                   <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
                     Grade
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-3xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
                     {result.Grade}
                   </div>
 
@@ -434,7 +435,7 @@ const Home = () => {
                   <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
                     Size
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-3xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
                     {result.Size}
                     {result.Meter}
                   </div>
@@ -443,14 +444,14 @@ const Home = () => {
                   <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
                     Qty
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-3xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
                     {quantity !== "" ? quantity : totalRoll.length} Roll
                   </div>
                   {/* rack number */}
                   <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
                     Rack
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-extrabold text-3xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-extrabold text-2xl uppercase">
                     <strong>{result.Rack_no}</strong>
                   </div>
 
@@ -458,8 +459,8 @@ const Home = () => {
                   <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-slate-800 text-xl uppercase">
                     Lot
                   </div>
-                  <div className="px-3 py-5 flex items-center justify-center font-semibold text-3xl uppercase">
-                    {oldestDate}
+                  <div className="px-3 py-5 flex items-center justify-center font-semibold text-2xl uppercase">
+                    {formatDate(oldestDate)}
                   </div>
                 </div>
               </div>

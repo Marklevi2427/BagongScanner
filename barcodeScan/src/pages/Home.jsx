@@ -82,7 +82,7 @@ const loadExcelFromDB = async () => {
 
 const Home = () => {
   const [products, setProducts] = useState([]);
-  const [barcode, setBarcode] = useState(" ");
+  const [barcode, setBarcode] = useState("");
   const [result, setResult] = useState(null);
   const [quantity, setQuantity] = useState("");
   const [totalRoll, setTotalRoll] = useState([]);
@@ -298,7 +298,9 @@ const Home = () => {
       ) : products.length > 0 ? (
         <p className="text-green-600 absolute top-25"></p>
       ) : (
-        <p className="text-red-500 absolute top-10">No Excel database found.</p>
+        <p className="text-red-500 absolute top-10">
+          엑셀 데이터베이스를 찾을 수 없습니다.
+        </p>
       )}
 
       {secretCode && (

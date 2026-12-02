@@ -1,7 +1,6 @@
-import React, { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
-import { QRCodeSVG } from "qrcode.react";
 
 const DB_NAME = "BarcodeScannerDB";
 const STORE_NAME = "excelDatabase";
@@ -287,6 +286,11 @@ const Home = () => {
     setBarcode("");
   };
 
+  const barcodeInputRef = useRef(null);
+
+  useEffect(() => {
+    barcodeInputRef.current?.focus();
+  }, [handleReset]);
   return (
     <div className="min-h-screen relative flex items-center justify-center p-5 bg-linear-to-br from-blue-100 via-blue-200 to-slate-100">
       {isRestoring ? (
@@ -406,7 +410,7 @@ const Home = () => {
             value={barcode}
             onChange={(e) => setBarcode(e.target.value)}
             placeholder="바코드를 입력하세요..."
-            autoFocus
+            ref={barcodeInputRef}
           />
         </form>
 

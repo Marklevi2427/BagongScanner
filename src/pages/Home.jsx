@@ -492,7 +492,7 @@ const Home = () => {
         ) : (
           barcode === "" && (
             <p className="text-sm text-slate-500 text-center mt-6">
-              바코드를 입력하세요 hweasdasdsa
+              바코드를 입력하세요 hweasdasdsasadas
             </p>
           )
         )}

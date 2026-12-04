@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { formatDate } from "../components/dateFormat";
+import LoadingSpinner from "../components/LoadingSpinner";
 
 const DB_NAME = "BarcodeScannerDB";
 const STORE_NAME = "excelDatabase";
@@ -91,7 +92,7 @@ const Home = () => {
   const [fileName, setFileName] = useState("");
   const [loading, setLoading] = useState(false);
   const [secretCode, setSecretCode] = useState(false);
-
+  const [spinner, setSpinner] = useState(false);
   const [isRestoring, setIsRestoring] = useState(true);
 
   useEffect(() => {
@@ -276,12 +277,17 @@ const Home = () => {
     : "";
 
   const handleReset = () => {
+    setSpinner(true);
+
     setBarcodeData([]);
     setTotalRoll([]);
     setResult(null);
     setQuantity("");
     setBarcode("");
-    window.location.reload();
+
+    setTimeout(() => {
+      window.location.reload();
+    }, 550);
   };
 
   const barcodeInputRef = useRef(null);
@@ -291,6 +297,11 @@ const Home = () => {
   }, []);
   return (
     <div className="min-h-screen relative flex items-center justify-center p-5 bg-linear-to-br from-blue-100 via-blue-200 to-slate-100">
+      {spinner && (
+        <div className="fixed inset-0 z-999 flex items-center justify-center bg-white backdrop-blur-sm">
+          <LoadingSpinner />
+        </div>
+      )}
       {isRestoring ? (
         <p>엑셀 데이터베이스 복원 중...</p>
       ) : products.length > 0 ? (

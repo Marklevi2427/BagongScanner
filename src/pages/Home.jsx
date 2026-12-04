@@ -1,21 +1,135 @@
-import React, { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
-import { QRCodeSVG } from "qrcode.react";
+import { formatDate } from "../components/dateFormat";
+
+const DB_NAME = "BarcodeScannerDB";
+const STORE_NAME = "excelDatabase";
+const DB_VERSION = 1;
+
+// Open IndexedDB
+const openDatabase = () => {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+};
+
+// Save Excel records
+const saveExcelToDB = async (products, fileName) => {
+  const db = await openDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+
+    store.put(
+      {
+        products,
+        fileName,
+        uploadedAt: new Date().toISOString(),
+      },
+      "products",
+    );
+
+    transaction.oncomplete = () => {
+      db.close();
+      resolve(true);
+    };
+
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error);
+    };
+
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error);
+    };
+  });
+};
+
+// Load saved Excel records
+const loadExcelFromDB = async () => {
+  const db = await openDatabase();
+
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readonly");
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get("products");
+
+    request.onsuccess = () => {
+      resolve(request.result || null);
+    };
+
+    request.onerror = () => {
+      reject(request.error);
+    };
+
+    transaction.oncomplete = () => db.close();
+    transaction.onerror = () => db.close();
+  });
+};
 
 const Home = () => {
   const [products, setProducts] = useState([]);
-  const [barcode, setBarcode] = useState(" ");
+  const [barcode, setBarcode] = useState("");
   const [result, setResult] = useState(null);
   const [quantity, setQuantity] = useState("");
   const [totalRoll, setTotalRoll] = useState([]);
+  const [barcodeData, setBarcodeData] = useState([]);
+  const [fileName, setFileName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [secretCode, setSecretCode] = useState(false);
 
-  // Load Excel file
+  const [isRestoring, setIsRestoring] = useState(true);
+
   useEffect(() => {
-    const loadExcel = async () => {
-      const response = await fetch("/Book1.xlsx");
+    const restoreDatabase = async () => {
+      try {
+        const savedData = await loadExcelFromDB();
 
-      const data = await response.arrayBuffer();
+        if (savedData && savedData.products) {
+          setProducts(savedData.products);
+          setFileName(savedData.fileName || "");
+
+          console.log(
+            "엑셀 데이터가 복원되었습니다.:",
+            savedData.products.length,
+            "records",
+          );
+        } else {
+          console.log("저장된 엑셀 데이터가 없습니다.");
+        }
+      } catch (error) {
+        console.error("엑셀 데이터베이스 복구 실패:", error);
+      } finally {
+        setIsRestoring(false);
+      }
+    };
+
+    restoreDatabase();
+  }, []);
+
+  const handleExcelUpload = async (e) => {
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    try {
+      setLoading(true);
+
+      const data = await file.arrayBuffer();
 
       const workbook = XLSX.read(data, {
         type: "array",
@@ -26,13 +140,40 @@ const Home = () => {
 
       const json = XLSX.utils.sheet_to_json(worksheet, {
         defval: "",
+        raw: true,
       });
 
-      setProducts(json);
-    };
+      if (json.length === 0) {
+        throw new Error("엑셀 파일이 비어 있습니다..");
+      }
 
-    loadExcel();
-  }, []);
+      // Save Excel records permanently in IndexedDB
+      await saveExcelToDB(json, file.name);
+
+      // Update React state
+      setProducts(json);
+      setFileName(file.name);
+
+      alert(`저장 완료! ${json.length}!`);
+    } catch (error) {
+      console.error(error);
+      alert(error.message || "엑셀 파일 업로드에 실패했습니다..");
+    } finally {
+      setLoading(false);
+      setSecretCode(false);
+      e.target.value = "";
+    }
+  };
+
+  const scannedCode = barcode.trim().toLowerCase();
+  // SECRET CODE
+  if (scannedCode === "123456") {
+    setSecretCode(true);
+    setBarcode("");
+    alert("엑셀 업로드 활성화!");
+    return;
+  }
+
   const isValidBarcode = (code) => {
     const barcodePattern =
       /^\d{6}E-S[A-Z0-9]-(?:\d{2}[a-zA-Z]|\d{2}|\d{3})-\d{2}[A-Z]\|\d{5}\|P$/i;
@@ -41,10 +182,30 @@ const Home = () => {
       typeof code === "string" && code.length <= 26 && barcodePattern.test(code)
     );
   };
+
+  const productMap = useMemo(() => {
+    const map = new Map();
+
+    products.forEach((item) => {
+      const code = String(item["Primary Code"]).trim();
+
+      if (code) {
+        map.set(code, item);
+      }
+    });
+
+    return map;
+  }, [products]);
+
   const handleScan = (e) => {
     e.preventDefault();
 
     const scannedCode = barcode.trim();
+    if (!isValidBarcode(scannedCode)) {
+      alert("오류: 올바르지 않은 바코드 형식입니다.!");
+      setBarcode("");
+      return;
+    }
 
     if (!scannedCode) return;
 
@@ -52,7 +213,7 @@ const Home = () => {
     const isDuplicate = totalRoll.some((item) => item === scannedCode);
 
     if (isDuplicate) {
-      alert("REJECTED: This item has already been scanned!");
+      alert("이미 스캔된 항목입니다.");
       setBarcode("");
       return;
     }
@@ -70,7 +231,7 @@ const Home = () => {
 
       if (scannedItemCode !== existingItemCode) {
         alert(
-          `REJECTED: Different product code!\n\nExpected: ${existingItemCode}\nScanned: ${scannedItemCode}`,
+          `제품 코드가 일치하지 않습니다!.\n\nExpected: ${existingItemCode}\nScanned: ${scannedItemCode}`,
         );
         setBarcode("");
         return;
@@ -78,23 +239,21 @@ const Home = () => {
     }
 
     // 3. Find product in Excel (Grade and Size)
-    const found = products.find(
-      (item) => String(item["Primary Code"]).trim() === scannedItemCode,
-    );
+
+    const found = productMap.get(scannedItemCode);
 
     if (!found) {
-      alert("Product not found!");
+      alert("일치하는 제품이 없습니다.");
       setBarcode("");
       return;
     }
-    if (!isValidBarcode(scannedCode)) {
-      alert("REJECTED: Invalid barcode length or format!");
-      setBarcode("");
-      return;
-    }
+
     // 4. Add scanned barcode
     setTotalRoll((prev) => [...prev, scannedCode]);
 
+    let initialData = [];
+    initialData.push(scannedCode);
+    setBarcodeData((prev) => [...prev, scannedCode]);
     // 5. Update product information
     setResult(found);
 
@@ -116,17 +275,112 @@ const Home = () => {
     ? `20${oldestRoll.split("|")[0].slice(0, 6)}`
     : "";
 
+  const handleReset = () => {
+    setBarcodeData([]);
+    setTotalRoll([]);
+    setResult(null);
+    setQuantity("");
+    setBarcode("");
+    window.location.reload();
+  };
+
+  const barcodeInputRef = useRef(null);
+
+  useEffect(() => {
+    barcodeInputRef.current?.focus();
+  }, []);
   return (
-    <div className="min-h-screen flex items-center justify-center p-5 bg-linear-to-br from-blue-100 via-blue-200 to-slate-100">
+    <div className="min-h-screen relative flex items-center justify-center p-5 bg-linear-to-br from-blue-100 via-blue-200 to-slate-100">
+      {isRestoring ? (
+        <p>엑셀 데이터베이스 복원 중...</p>
+      ) : products.length > 0 ? (
+        <p className="text-green-600 absolute top-25"></p>
+      ) : (
+        <p className="text-red-500 absolute top-10">
+          엑셀 데이터베이스를 찾을 수 없습니다.
+        </p>
+      )}
+
+      {secretCode && (
+        <div className="flex items-center gap-3 absolute top-40">
+          <label className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-medium">
+            엑셀 파일을 업로드하세요.
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleExcelUpload}
+              className="hidden"
+            />
+          </label>
+
+          <div className="text-sm text-gray-600">
+            {fileName ? `Loaded: ${fileName}` : "No Excel database loaded"}
+          </div>
+        </div>
+      )}
+
+      {result && (
+        <div
+          className="absolute top-12 right-10 w-105 max-h-[80vh] p-6 rounded-3xl
+    bg-white/50 backdrop-blur-xl
+    border border-white/70
+    shadow-[0_15px_40px_rgba(30,64,175,0.12)]"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h2 className="text-xl font-bold text-blue-900">Scanned Data</h2>
+              <p className="text-sm text-slate-500 mt-1">바코드 스캔 기록</p>
+            </div>
+
+            <div className="px-3 py-1.5 rounded-full bg-blue-100/80 text-blue-700 text-xl font-bold">
+              {barcodeData.length} 개
+            </div>
+          </div>
+
+          {/* Barcode List */}
+          <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-2">
+            {barcodeData.map((code, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-3 p-4 rounded-xl
+          bg-white/70 border border-white/80
+          shadow-sm transition-all duration-200
+          hover:bg-white/90"
+              >
+                {/* Number */}
+                <div className="shrink-0 w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center">
+                  <span className="text-sm font-bold text-blue-700">
+                    {index + 1}
+                  </span>
+                </div>
+
+                {/* Barcode */}
+                <p className="text-sm font-semibold text-slate-700 break-all">
+                  {code}
+                </p>
+              </div>
+            ))}
+
+            {/* Empty State */}
+            {barcodeData.length === 0 && (
+              <p className="text-center text-slate-400 py-8">
+                스캔된 바코드가 없습니다.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Glassmorphism Card */}
       <div
-        className="w-full max-w-md p-8 sm:p-10 rounded-3xl
+        className="w-full  max-w-md p-8 sm:p-10 rounded-3xl
       bg-white/50 backdrop-blur-xl
       border border-white/70
       shadow-[0_15px_40px_rgba(30,64,175,0.12)]"
       >
         <h1 className="text-3xl font-bold text-blue-900 text-center mb-8">
-          Barcode Lookup
+          바코드 조회
         </h1>
 
         <form onSubmit={handleScan}>
@@ -139,8 +393,8 @@ const Home = () => {
             focus:ring-4 focus:ring-blue-500/10"
             value={barcode}
             onChange={(e) => setBarcode(e.target.value)}
-            placeholder="Scan barcode..."
-            autoFocus
+            placeholder="바코드를 입력하세요..."
+            ref={barcodeInputRef}
           />
         </form>
 
@@ -164,6 +418,7 @@ const Home = () => {
                   </div>
                   <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
                     {result.Size}
+                    {result.Meter}
                   </div>
 
                   {/* Roll */}
@@ -186,7 +441,7 @@ const Home = () => {
                     Lot
                   </div>
                   <div className="px-3 py-5 flex items-center justify-center font-semibold text-2xl uppercase">
-                    {oldestDate}
+                    {formatDate(oldestDate)}
                   </div>
                 </div>
               </div>
@@ -201,6 +456,7 @@ const Home = () => {
               <input
                 type="number"
                 min="1"
+                placeholder="수량을 입력하세요."
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-800 outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400"
@@ -214,13 +470,29 @@ const Home = () => {
               disabled={Number(quantity || totalRoll.length) < 1}
               className="print-button w-full mt-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold transition disabled:opacity-50"
             >
-              Print
+              인쇄
             </button>
+            {/**refresh button */}
+            {result && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className=" w-full px-6 py-3 mt-5 rounded-2xl
+  bg-white/50 backdrop-blur-xl
+  border border-white/70
+  shadow-[0_15px_40px_rgba(30,64,175,0.12)]
+  text-red-600 font-bold
+  hover:bg-red-500 hover:text-white
+  transition-all duration-200"
+              >
+                초기화
+              </button>
+            )}
           </div>
         ) : (
           barcode === "" && (
             <p className="text-sm text-slate-500 text-center mt-6">
-              Scan a barcode to search.
+              바코드를 입력하세요
             </p>
           )
         )}

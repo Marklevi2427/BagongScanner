@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@media print {
+  @page {
+    size: 130mm 130mm;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 130mm !important;
+    height: 130mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    top: -130px;
+    left: -20px;
+
+    width: 130mm !important;
+    height: 130mm !important;
+
+    margin: 0 !important;
+    padding: 5mm !important;
+
+    box-sizing: border-box;
+    background: white !important;
+  }
+
+  .quantity-input,
+  .print-button {
+    display: none !important;
+  }
+}

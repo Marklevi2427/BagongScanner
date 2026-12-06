@@ -287,7 +287,7 @@ const Home = () => {
 
     setTimeout(() => {
       window.location.reload();
-    }, 550);
+    }, 300);
   };
 
   const barcodeInputRef = useRef(null);
@@ -413,45 +413,45 @@ const Home = () => {
           <div className="result-container mt-6">
             {/* Printable Area */}
             <div className="print-area mx-auto p-3 bg-white">
-              <div className="border-[3px] border-slate-800 rounded-lg overflow-hidden text-slate-800">
+              <div className="border-[3px] border-black rounded-lg overflow-hidden text-black">
                 <div className="grid grid-cols-[1fr_3fr]">
                   {/* Grade */}
-                  <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
+                  <div className="flex items-center justify-center bg-slate-100 px-3 py-5 font-semibold border-r-[3px] border-b-[3px] border-black text-xl uppercase">
                     Grade
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-black flex items-center justify-center font-bold text-[28px] uppercase">
                     {result.Grade}
                   </div>
 
                   {/* Size */}
-                  <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
+                  <div className="flex items-center justify-center bg-slate-100 px-3 py-5 font-semibold border-r-[3px] border-b-[3px] border-black text-xl uppercase">
                     Size
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-black flex items-center justify-center font-bold text-[28px] uppercase">
                     {result.Size}
                     {result.Meter}
                   </div>
 
                   {/* Roll */}
-                  <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
+                  <div className="flex items-center justify-center bg-slate-100 px-3 py-5 font-semibold border-r-[3px] border-b-[3px] border-black text-xl uppercase">
                     Qty
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-semibold text-2xl uppercase">
+                  <div className="px-3 py-5 border-b-[3px] border-black flex items-center justify-center font-bold text-[28px] uppercase">
                     {quantity !== "" ? quantity : totalRoll.length} Roll
                   </div>
                   {/* rack number */}
-                  <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-b-[3px] border-slate-800 text-xl uppercase">
+                  <div className="flex items-center justify-center bg-slate-100 px-3 py-5 font-semibold border-r-[3px] border-b-[3px] border-black text-xl uppercase">
                     Rack
                   </div>
-                  <div className="px-3 py-5 border-b-[3px] border-slate-800 flex items-center justify-center font-extrabold text-2xl uppercase">
-                    <strong>{result.Rack_no}</strong>
+                  <div className="px-3 py-5 border-b-[3px] border-black flex items-center justify-center font-bold text-[28px] uppercase">
+                    {result.Rack_no}
                   </div>
 
                   {/* Code */}
-                  <div className="bg-slate-100 px-3 py-5 font-bold border-r-[3px] border-slate-800 text-xl uppercase">
+                  <div className="flex items-center justify-center bg-slate-100 px-3 py-5 font-semibold border-r-[3px] border-black text-xl uppercase">
                     Lot
                   </div>
-                  <div className="px-3 py-5 flex items-center justify-center font-semibold text-2xl uppercase">
+                  <div className="px-3 py-5 flex items-center justify-center font-bold text-[28px] uppercase">
                     {formatDate(oldestDate)}
                   </div>
                 </div>

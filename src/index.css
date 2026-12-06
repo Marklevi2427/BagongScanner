@@ -25,7 +25,7 @@
 
   .print-area {
     position: absolute;
-    top: -130px;
+    top: -95px;
     left: -20px;
 
     width: 130mm !important;
@@ -36,6 +36,8 @@
 
     box-sizing: border-box;
     background: white !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .quantity-input,

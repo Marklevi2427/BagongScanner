@@ -168,7 +168,7 @@ const Home = () => {
 
   const scannedCode = barcode.trim().toLowerCase();
   // SECRET CODE
-  if (scannedCode === "123456") {
+  if (scannedCode === "1234567") {
     setSecretCode(true);
     setBarcode("");
     alert("엑셀 업로드 활성화!");
@@ -413,14 +413,16 @@ const Home = () => {
           <div className="result-container mt-6">
             {/* Printable Area */}
             <div className="print-area mx-auto p-3 bg-white">
-              <div className="border-[3px] border-black rounded-lg overflow-hidden text-black">
+              <div className="border-[3px] border-black rounded-lg overflow-hidden text-black bg-white text-center">
                 <div className="grid grid-cols-[1fr_3fr]">
                   {/* Grade */}
                   <div className="flex items-center justify-center bg-slate-100 px-3 py-5 font-semibold border-r-[3px] border-b-[3px] border-black text-xl uppercase">
                     Grade
                   </div>
                   <div className="px-3 py-5 border-b-[3px] border-black flex items-center justify-center font-bold text-[28px] uppercase">
-                    {result.Grade}
+                    {result.Grade.length > 10
+                      ? `${result.Grade.slice(0, 10)}*)`
+                      : result.Grade}
                   </div>
 
                   {/* Size */}
